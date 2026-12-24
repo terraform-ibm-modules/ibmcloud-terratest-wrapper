@@ -14,11 +14,14 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/gruntwork-io/terratest/modules/logger"
 )
+
+var gitAppInstallationIDPattern = regexp.MustCompile(`^[0-9]+$`)
 
 const (
 	// Environment variables used to mint a GitHub App installation token.
@@ -95,7 +98,17 @@ func generateGitAppInstallationToken(apiURL, appID, installationID, privateKeyPE
 		return "", err
 	}
 
-	endpoint := fmt.Sprintf("%s/app/installations/%s/access_tokens", strings.TrimSuffix(apiURL, "/"), installationID)
+	// Validate the operator supplied inputs that make up the request URL.
+	base, err := url.Parse(apiURL)
+	if err != nil || (base.Scheme != "https" && base.Scheme != "http") || base.Host == "" {
+		return "", fmt.Errorf("invalid %s: must be an http(s) URL with a host", gitAPIURLEnvVar)
+	}
+	if !gitAppInstallationIDPattern.MatchString(installationID) {
+		return "", fmt.Errorf("invalid %s: must be numeric", gitAppInstallationIDEnvVar)
+	}
+
+	endpoint := base.JoinPath("app", "installations", installationID, "access_tokens").String()
+	// #nosec G704 -- false positive: URL is built from validated, operator supplied configuration (scheme/host checked, numeric installation ID)
 	req, err := http.NewRequest(http.MethodPost, endpoint, nil)
 	if err != nil {
 		return "", err
@@ -103,7 +116,12 @@ func generateGitAppInstallationToken(apiURL, appID, installationID, privateKeyPE
 	req.Header.Set("Authorization", "Bearer "+jwt)
 	req.Header.Set("Accept", "application/vnd.github+json")
 
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := &http.Client{
+		Timeout: 30 * time.Second,
+		// never follow redirects, so the JWT is only ever sent to the configured host
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	// #nosec G704 -- false positive: see validation above
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", err
