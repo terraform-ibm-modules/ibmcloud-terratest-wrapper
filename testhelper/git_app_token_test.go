@@ -23,18 +23,25 @@ func TestRefreshGitAppToken(t *testing.T) {
 
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		assert.Equal(t, "/app/installations/456/access_tokens", r.URL.Path)
 		assert.True(t, strings.HasPrefix(r.Header.Get("Authorization"), "Bearer "))
-		w.WriteHeader(http.StatusCreated)
-		_, _ = w.Write([]byte(`{"token":"new-token"}`))
+		switch r.URL.Path {
+		case "/api/v3/app/installations":
+			_, _ = w.Write([]byte(`[{"id":456}]`))
+		case "/api/v3/app/installations/456/access_tokens":
+			calls++
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"token":"new-token"}`))
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
 	}))
 	defer server.Close()
 
-	t.Setenv("GIT_APP_ID", "123")
-	t.Setenv("GIT_APP_INSTALLATION_ID", "456")
-	t.Setenv("GIT_APP_PRIVATE_KEY", keyPEM)
-	t.Setenv("GIT_API_URL", server.URL)
+	// installation ID is not set, so it is looked up
+	t.Setenv("ghe-app-id", "123")
+	t.Setenv("ghe-app-private-key", keyPEM)
+	t.Setenv("git-url", server.URL)
 	t.Setenv("GIT_TOKEN", "old-token")
 
 	options := &TestOptions{Testing: t, TerraformOptions: &terraform.Options{}}
@@ -57,7 +64,7 @@ func TestRefreshGitAppToken(t *testing.T) {
 }
 
 func TestRefreshGitAppTokenNotConfigured(t *testing.T) {
-	t.Setenv("GIT_APP_ID", "")
+	t.Setenv("ghe-app-id", "")
 	t.Setenv("GIT_TOKEN", "old-token")
 	options := &TestOptions{Testing: t, TerraformOptions: &terraform.Options{}}
 	options.refreshGitAppToken()
@@ -65,7 +72,17 @@ func TestRefreshGitAppTokenNotConfigured(t *testing.T) {
 	assert.True(t, options.gitTokenRefreshedAt.IsZero())
 }
 
-func TestGitHostFromAPIURL(t *testing.T) {
-	assert.Equal(t, "github.com", gitHostFromAPIURL("https://api.github.com"))
-	assert.Equal(t, "github.ibm.com", gitHostFromAPIURL("https://github.ibm.com/api/v3"))
+func TestGitHostAndAPIURL(t *testing.T) {
+	host, api, err := gitHostAndAPIURL("github.ibm.com")
+	assert.NoError(t, err)
+	assert.Equal(t, "github.ibm.com", host)
+	assert.Equal(t, "https://github.ibm.com/api/v3", api)
+
+	host, api, err = gitHostAndAPIURL("github.com")
+	assert.NoError(t, err)
+	assert.Equal(t, "github.com", host)
+	assert.Equal(t, "https://api.github.com", api)
+
+	_, _, err = gitHostAndAPIURL("ftp://github.ibm.com")
+	assert.Error(t, err)
 }
