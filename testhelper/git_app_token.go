@@ -32,9 +32,6 @@ const (
 
 	defaultGitAPIURL = "https://api.github.com"
 
-	// Minimum RSA key size accepted for signing the GitHub App JWT.
-	gitAppMinKeyBits = 4096
-
 	// GitHub App installation tokens expire after 1 hour, refresh well before that.
 	gitTokenMaxAge = 50 * time.Minute
 )
@@ -161,10 +158,6 @@ func createGitAppJWT(appID, privateKeyPEM string, now time.Time) (string, error)
 	} else {
 		return "", fmt.Errorf("failed to parse GitHub App private key: %w", err)
 	}
-	if key.N.BitLen() < gitAppMinKeyBits {
-		return "", fmt.Errorf("GitHub App private key is %d bits, RSA %d is required", key.N.BitLen(), gitAppMinKeyBits)
-	}
-
 	enc := base64.RawURLEncoding
 	header := enc.EncodeToString([]byte(`{"alg":"RS256","typ":"JWT"}`))
 	claims, err := json.Marshal(map[string]interface{}{

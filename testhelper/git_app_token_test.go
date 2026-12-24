@@ -16,16 +16,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCreateGitAppJWTRejectsSmallKey(t *testing.T) {
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	require.NoError(t, err)
-	keyPEM := string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}))
-	_, err = createGitAppJWT("123", keyPEM, time.Now())
-	assert.ErrorContains(t, err, "RSA 4096 is required")
-}
-
 func TestRefreshGitAppToken(t *testing.T) {
-	key, err := rsa.GenerateKey(rand.Reader, 4096)
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
 	keyPEM := string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}))
 
