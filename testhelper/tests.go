@@ -566,6 +566,7 @@ func (options *TestOptions) RunTestUpgrade() (*terraform.PlanStruct, error) {
 		logger.Log(options.Testing, "Init / Apply on Base branch:", baseBranch)
 		logger.Log(options.Testing, "Init / Apply on Base branch dir:", options.TerraformOptions.TerraformDir)
 
+		options.refreshGitAppToken()
 		_, resultErr = terraform.InitAndApplyContextE(options.Testing, context.Background(), options.TerraformOptions)
 		if resultErr != nil {
 			assert.Nilf(options.Testing, resultErr, "Terraform Apply on Base branch has failed")
@@ -722,6 +723,9 @@ func (options *TestOptions) runTestPlan() (*terraform.PlanStruct, error) {
 
 	logger.Log(options.Testing, "START: Init / Plan / Show w/Struct")
 
+	// refresh the git token (if GitHub App is configured) as a long apply may have expired it
+	options.refreshGitAppToken()
+
 	// create a unique plan file name in terraform directory (which is already in temp location)
 	tmpPlanFile, tmpPlanErr := os.CreateTemp(options.TerraformDir, "terratest-plan-file-")
 	if tmpPlanErr != nil {
@@ -763,6 +767,7 @@ func (options *TestOptions) runTest() (string, error) {
 		}
 		logger.Log(options.Testing, "Finished PreApplyHook")
 	}
+	options.refreshGitAppToken()
 	logger.Log(options.Testing, "START: Init / Apply")
 	output, err := terraform.InitAndApplyContextE(options.Testing, context.Background(), options.TerraformOptions)
 	assert.Nil(options.Testing, err, "Failed", err)

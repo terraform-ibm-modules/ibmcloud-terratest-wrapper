@@ -175,6 +175,9 @@ type TestOptions struct {
 	// those files are deleted at teardown, leaving any caller-supplied var files untouched.
 	generatedVarFiles []string
 
+	// gitTokenRefreshedAt tracks when the GitHub App installation token was last minted, see refreshGitAppToken.
+	gitTokenRefreshedAt time.Time
+
 	// Hooks These allow us to inject custom code into the test process
 	// example to set a hook:
 	// options.PreApplyHook = func(options *TestOptions) error {
