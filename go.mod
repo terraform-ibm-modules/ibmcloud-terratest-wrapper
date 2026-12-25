@@ -13,8 +13,8 @@ require (
 	github.com/IBM/schematics-go-sdk v0.4.1
 	github.com/IBM/vpc-go-sdk v1.0.2
 	github.com/go-git/go-git/v5 v5.19.5
-	github.com/go-openapi/errors v0.22.9
-	github.com/go-openapi/strfmt v0.28.1
+	github.com/go-openapi/errors v0.23.0
+	github.com/go-openapi/strfmt v0.28.2
 	github.com/google/go-cmp v0.7.0
 	github.com/gruntwork-io/terratest v1.0.1
 	github.com/hashicorp/terraform-json v0.29.0
